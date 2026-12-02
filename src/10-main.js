@@ -379,6 +379,7 @@ var ICONS = {
   insights: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
   settings: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4',
   plus: 'M12 5v14M5 12h14',
+  play: 'M7 4.5v15l12-7.5z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   logo: 'M4 12h6l2-6 3 12 2-6h3',
   calendar: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
@@ -446,10 +447,10 @@ function taskRow(t, o) {
   btns += '<button class="btn sm ghost" data-a="editTask" data-id="' + t.id + '">Edit</button>';
   return '<div class="task' + (done ? ' isdone' : '') + '">' +
     '<button class="tick' + (done ? ' done' : '') + '" data-a="toggleDone" data-id="' + t.id + '" aria-label="' + (done ? 'Mark not done: ' : 'Mark done: ') + esc(t.title) + '"' + (canc ? ' disabled' : '') + '>' + (done ? ic('check', 16, '#fff', 3) : '') + '</button>' +
-    '<div class="grow" style="display:flex;flex-direction:column;gap:8px">' +
-    '<div class="row between"><h3>' + esc(t.title) + '</h3>' + pill + '</div>' +
+    '<div class="grow tbody">' +
+    '<div class="row between" style="flex-wrap:nowrap"><h3>' + esc(t.title) + '</h3>' + pill + '</div>' +
     '<div class="small muted">' + esc(meta.join(' · ')) + '</div>' +
-    bar(done ? 100 : t.progress, done) +
+    ((t.progress > 0 && !done) ? bar(t.progress, false) : '') +
     '<div class="acts">' + btns + '</div></div></div>';
 }
 function byTime(a, b) { return (a.time || '99:99') < (b.time || '99:99') ? -1 : (a.time || '99:99') > (b.time || '99:99') ? 1 : a.createdAt - b.createdAt; }
@@ -459,19 +460,18 @@ function activeCard() {
   var d = D(), a = d.active; if (!a) return '';
   var t = taskById(a.taskId); if (!t) return '';
   var paused = a.state === 'paused';
-  return '<section class="card night" aria-label="Task in progress"><span class="eyebrow">' + (paused ? 'Paused' : 'Up now') + '</span>' +
-    '<div class="row between"><h2>' + esc(t.title) + '</h2><span class="big" data-clock>' + fmtClock(activeElapsed(a)) + '</span></div>' +
-    '<span class="small" style="color:var(--night-muted)">Estimated ' + fmtDur(t.est) + ' · ' + t.progress + '% complete</span>' +
-    '<div class="acts"><button class="btn night-fill" data-a="start" data-id="' + t.id + '">Open timer</button>' +
-    (paused ? '<button class="btn on-night" data-a="resume">Resume</button>' : '<button class="btn on-night" data-a="askPause">Pause</button>') +
-    '<button class="btn on-night" data-a="finish">Complete</button></div></section>';
+  return '<section class="hero2 live" aria-label="Task in progress"><div class="row between"><span class="tag">' + (paused ? 'Paused' : 'In progress') + '</span><span class="clock" data-clock>' + fmtClock(activeElapsed(a)) + '</span></div>' +
+    '<h2>' + esc(t.title) + '</h2>' +
+    '<span class="hmeta">Estimated ' + fmtDur(t.est) + ' · ' + t.progress + '% complete</span>' +
+    '<div class="acts"><button class="btn hbtn" data-a="start" data-id="' + t.id + '">Open timer</button>' +
+    (paused ? '<button class="btn hghost" data-a="resume">Resume</button>' : '<button class="btn hghost" data-a="askPause">Pause</button>') +
+    '<button class="btn hbtn" data-a="finish">' + ic('check', 16, 'currentColor', 3) + ' Complete</button></div></section>';
 }
 function banners() {
   var out = '', d = D(), date = todayStr();
   if (!storageOk) out += '<div class="card warn" role="alert"><b>This browser is not saving your data.</b><span>You may be in a private window. Tasks will be lost when you close the page.</span></div>';
   if (inPlanWindow() && !tomorrowPlanned()) out += '<div class="card soft"><b>Time to plan tomorrow</b><span class="small">Type or speak what you need to do. It takes a minute.</span><div class="acts"><button class="btn primary" data-a="evening">Plan tomorrow</button></div></div>';
   var todays = tasks().filter(function (t) { return t.date === date && t.status === 'todo'; });
-  if (todays.length && !d.plans[date]) out += '<div class="card soft"><b>Turn today\'s tasks into a realistic plan</b><span class="small">Focus Flow fits them around your shift and energy. You review before anything changes.</span><div class="acts"><button class="btn primary" data-a="plan" data-date="' + date + '">Plan my day</button></div></div>';
   return out + (typeof sbPushBanner === 'function' ? sbPushBanner() : '') + cloudBanners() + travelBanners() + alertBanner() + sharedBanners();
 }
 function checkinCard() {
@@ -484,27 +484,77 @@ function checkinCard() {
   }
   return '<section class="card soft"><h2>Start your morning check-in</h2><span class="small">Tell Focus Flow how you feel so it can plan a realistic day.</span><div class="acts"><button class="btn primary" data-a="startCheckin">Start check-in</button></div></section>';
 }
+function miniRow(t) {
+  var done = t.status === 'done', meta = [];
+  if (t.time) meta.push(fmtTime12(t.time));
+  meta.push(fmtDur(t.est));
+  var pri = t.priority === 'high' && !done ? '<span class="pill warn">High</span>' : '';
+  return '<div class="mrow' + (done ? ' isdone' : '') + '">' +
+    '<button class="tick' + (done ? ' done' : '') + '" data-a="toggleDone" data-id="' + t.id + '" aria-label="' + (done ? 'Mark not done: ' : 'Mark done: ') + esc(t.title) + '">' + (done ? ic('check', 16, '#fff', 3) : '') + '</button>' +
+    '<button class="mmain" data-a="editTask" data-id="' + t.id + '" aria-label="Edit ' + esc(t.title) + '"><b>' + esc(t.title) + '</b><small>' + esc(meta.join(' · ')) + '</small></button>' + pri +
+    (done ? '' : '<button class="play" data-a="start" data-id="' + t.id + '" aria-label="Start ' + esc(t.title) + '">' + ic('play', 16, 'currentColor', 2) + '</button>') + '</div>';
+}
+function weekStrip() {
+  var date = todayStr(), ws = weekStart(date), out = '';
+  for (var k = 0; k < 7; k++) {
+    var dt = addDays(ws, k), n = tasks().filter(function (t) { return t.date === dt && t.status !== 'cancelled'; }).length;
+    out += '<button class="wd' + (dt === date ? ' today' : '') + '" data-a="wdPick" data-date="' + dt + '" aria-label="' + esc(fmtDate(dt, { weekday: 'long', day: 'numeric', month: 'long' })) + (n ? ', ' + n + ' task' + (n > 1 ? 's' : '') : '') + '"><small>' + esc(fmtDate(dt, { weekday: 'short' })) + '</small><b>' + parseYmd(dt).getDate() + '</b><i' + (n ? '' : ' class="none"') + '></i></button>';
+  }
+  return '<nav class="wk" aria-label="This week">' + out + '</nav>';
+}
 function viewHome() {
   var d = D(), p = P(), date = todayStr(), h = new Date().getHours();
   var greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   var list = tasks().filter(function (t) { return t.date === date && t.status !== 'cancelled'; }).sort(byTime);
+  var todo = list.filter(function (t) { return t.status !== 'done'; }), done = list.filter(function (t) { return t.status === 'done'; });
   var dp = dayProgress(date), msg = dailyMessage();
   var wk = weekStart(date), rw = rewardFor(wk);
-  var left = '<section class="card"><div class="row between"><h2>Today\'s plan</h2><div class="acts">' +
-    (list.some(function (t) { return t.status === 'todo'; }) ? '<button class="btn sm" data-a="plan" data-date="' + date + '">Plan my day</button>' : '') +
-    '<button class="btn sm primary" data-a="newTask" data-date="' + date + '">' + ic('plus', 16) + ' Add</button></div></div>' +
-    (list.length ? '<div>' + list.map(function (t) { return taskRow(t); }).join('') + '</div>' : '<p class="muted">Nothing planned for today yet. Add a task, or type everything on your mind in the Tasks tab.</p>') + '</section>';
-  var right = '<section class="card" style="flex-direction:row;align-items:center;gap:18px"><div class="ring" style="background:conic-gradient(var(--accent) ' + Math.round(dp.pct * 3.6) + 'deg,var(--line) 0)"><div>' + dp.pct + '%</div></div><div><h3>Today\'s progress</h3><p class="muted small">' + dp.done + ' of ' + dp.n + ' tasks done</p></div></section>';
-  if (msg) right += '<section class="card soft"><span class="eyebrow" style="color:var(--accent-ink)">Today\'s message</span><p style="font-size:16px">' + esc(msg.t) + '</p>' + (msg.r ? '<p class="small" style="font-weight:700">' + esc(msg.r) + ' (KJV)</p>' : '') + '</section>';
-  right += '<section class="card"><div class="row between"><span class="eyebrow">Weekly reward</span>' + (rw.r ? '<span class="pill ' + (rw.state === 'unlocked' || rw.state === 'on-track' ? 'ok' : '') + '">' + (rw.state === 'unlocked' ? 'Unlocked' : rw.state === 'on-track' ? 'Within reach' : 'Locked') + '</span>' : '') + '</div>' +
-    (rw.r ? '<b>' + esc(rw.r.text) + '</b><div class="bar" style="position:relative"><i style="width:' + (rw.sc.pct || 0) + '%"></i><span class="mark" style="left:' + rw.th + '%"></span></div><span class="small muted">' + (rw.sc.pct === null ? 'No tasks counted yet' : rw.sc.pct + '% so far, ' + rw.th + '% needed') + '</span>' : '<p class="muted small">Set a treat for this week and earn it by following through.</p><div class="acts"><button class="btn sm" data-a="nav" data-v="insights">Set a reward</button></div>') + '</section>';
-  if (h >= 18 && !d.evening[date]) right += '<section class="card"><b>Evening review</b><span class="small muted">See how the day went and plan tomorrow.</span><div class="acts"><button class="btn" data-a="evening">Start review</button></div></section>';
+  var od = tasks().filter(function (t) { return t.date && t.date < date && t.status === 'todo'; }).length;
   var sh = shiftFor(date), trip = travelOn(date);
   var sub = fmtDate(date) + (trip ? ' · Travel mode' : sh ? ' · Shift ' + fmtTime12(fromMin(sh.a)).replace(':00', '') + ' to ' + fmtTime12(fromMin(Math.min(sh.b, 1439))).replace(':00', '') : (d.settings.hasShift ? ' · Day off' : ''));
-  var who = CL.on ? '' : '<button class="iconbtn" data-a="picker" aria-label="Switch person">' + avatar(p, 'sm') + '</button>';
-  if (AI.available && d.settings.ai) right += '<section class="card"><span class="eyebrow">Coach</span><b>Stuck, tired or unsure what to do next?</b><div class="acts"><button class="btn sm" data-a="coachAsk" data-q="What should I do next?">What should I do next?</button><button class="btn sm" data-a="coachAsk" data-q="I feel overwhelmed. Help me lighten today.">I feel overwhelmed</button></div></section>';
-  return '<div class="head"><div><h1>' + greet + ', ' + esc(p.name) + '</h1><small>' + esc(sub) + '</small></div>' + who + '</div>' +
-    banners() + activeCard() + checkinCard() + '<div class="grid"><div class="stack">' + left + '</div><div class="stack">' + right + '</div></div>';
+  var who = CL.on ? '<button class="avbtn" data-a="nav" data-v="settings" aria-label="Settings">' + avatar(p) + '</button>' : '<button class="avbtn" data-a="picker" aria-label="Switch person">' + avatar(p) + '</button>';
+  var top = '<header class="top">' + who + '<div class="grow"><h1>' + greet + ', ' + esc(p.name) + '</h1><small>' + esc(sub) + '</small></div></header>';
+
+  var head;
+  if (!list.length) head = '<h2 class="big2">Nothing planned <em>yet</em></h2><p class="muted">Add your first task for today. Small is fine.</p>';
+  else if (!todo.length) head = '<h2 class="big2">All done <em>for today</em></h2><p class="muted">' + done.length + ' of ' + list.length + ' finished. Well done.</p>';
+  else head = '<h2 class="big2">You have <em>' + todo.length + ' task' + (todo.length > 1 ? 's' : '') + '</em> left today</h2>';
+  var segs = '';
+  if (list.length && list.length <= 14) { segs = '<div class="segs" aria-hidden="true">' + list.map(function (t) { return '<i' + (t.status === 'done' ? ' class="on"' : '') + '></i>'; }).join('') + '</div>'; }
+  else if (list.length) segs = '<div class="bar" aria-hidden="true"><i style="width:' + dp.pct + '%"></i></div>';
+  var prog = list.length ? '<span class="small muted" role="status">' + dp.done + ' of ' + dp.n + ' done · ' + dp.pct + '% of your day</span>' : '';
+
+  var hero = activeCard(), a = d.active, heroId = a ? a.taskId : null;
+  if (!hero) {
+    var nx = todo[0];
+    if (nx) {
+      heroId = nx.id;
+      hero = '<section class="hero2" aria-label="Next task"><div class="row between"><span class="tag">Up next' + (nx.time ? ' · ' + esc(fmtTime12(nx.time)) : '') + '</span>' + (nx.priority === 'high' ? '<span class="tag">High priority</span>' : '') + '</div>' +
+        '<h2>' + esc(nx.title) + '</h2><span class="hmeta">' + esc(fmtDur(nx.est)) + (nx.progress ? ' · ' + nx.progress + '% complete' : '') + '</span>' +
+        '<div class="acts"><button class="btn hbtn" data-a="start" data-id="' + nx.id + '">' + ic('play', 16, 'currentColor', 2) + ' Start now</button><button class="btn hghost" data-a="editTask" data-id="' + nx.id + '">Edit</button></div></section>';
+    } else hero = '<section class="hero2 empty"><h2>' + (list.length ? 'Nothing left to do' : 'A clear day') + '</h2><span class="hmeta">' + (list.length ? 'Enjoy the rest of your day, or add one more thing.' : 'Add a task, or type everything on your mind in the Tasks tab.') + '</span><div class="acts"><button class="btn hbtn" data-a="newTask" data-date="' + date + '">' + ic('plus', 16) + ' Add a task</button></div></section>';
+  }
+  var rest = todo.filter(function (t) { return t.id !== heroId; });
+  var listHtml = '';
+  if (rest.length) listHtml += '<section class="lst"><div class="row between"><h3>Up next</h3><div class="acts">' + (todo.length > 1 ? '<button class="btn sm ghost" data-a="plan" data-date="' + date + '">Plan my day</button>' : '') + '</div></div>' + rest.map(miniRow).join('') + '</section>';
+  else if (todo.length === 1 && !d.plans[date]) listHtml += '';
+  if (done.length) listHtml += '<section class="lst"><button class="donebar" data-a="toggleDoneList" aria-expanded="' + !!U.showDone + '">' + ic('check', 14, 'currentColor', 3) + ' ' + done.length + ' completed<span class="chev">' + (U.showDone ? 'Hide' : 'Show') + '</span></button>' + (U.showDone ? done.map(miniRow).join('') : '') + '</section>';
+
+  var chips = '<div class="qchips">' + (od ? '<button class="qc warn" data-a="nav" data-v="tasks">' + od + ' overdue</button>' : '') + (todo.length && !d.plans[date] ? '<button class="qc" data-a="plan" data-date="' + date + '">Plan my day</button>' : '') + '<button class="qc" data-a="newTask" data-date="' + date + '">' + ic('plus', 14) + ' Add task</button></div>';
+
+  var checkin = todayCheckin() ? '' : '<section class="note"><div class="grow"><b>How are you feeling?</b><span class="small">A 30-second check-in helps Focus Flow plan a realistic day.</span></div><button class="btn sm primary" data-a="startCheckin">Check in</button></section>';
+  var bn = banners();
+  var more = '';
+  if (todayCheckin()) more += checkinCard();
+  if (msg) more += '<section class="card soft"><span class="eyebrow" style="color:var(--accent-ink)">Today\'s message</span><p style="font-size:16px">' + esc(msg.t) + '</p>' + (msg.r ? '<p class="small" style="font-weight:700">' + esc(msg.r) + ' (KJV)</p>' : '') + '</section>';
+  more += '<section class="card"><div class="row between"><span class="eyebrow">Weekly reward</span>' + (rw.r ? '<span class="pill ' + (rw.state === 'unlocked' || rw.state === 'on-track' ? 'ok' : '') + '">' + (rw.state === 'unlocked' ? 'Unlocked' : rw.state === 'on-track' ? 'Within reach' : 'Locked') + '</span>' : '') + '</div>' +
+    (rw.r ? '<b>' + esc(rw.r.text) + '</b><div class="bar" style="position:relative"><i style="width:' + (rw.sc.pct || 0) + '%"></i><span class="mark" style="left:' + rw.th + '%"></span></div><span class="small muted">' + (rw.sc.pct === null ? 'No tasks counted yet' : rw.sc.pct + '% so far, ' + rw.th + '% needed') + '</span>' : '<p class="muted small">Set a treat for this week and earn it by following through.</p><div class="acts"><button class="btn sm" data-a="nav" data-v="insights">Set a reward</button></div>') + '</section>';
+  if (h >= 18 && !d.evening[date]) more += '<section class="card"><b>Evening review</b><span class="small muted">See how the day went and plan tomorrow.</span><div class="acts"><button class="btn" data-a="evening">Start review</button></div></section>';
+  if (AI.available && d.settings.ai) more += '<section class="card"><span class="eyebrow">Coach</span><b>Stuck, tired or unsure what to do next?</b><div class="acts"><button class="btn sm" data-a="coachAsk" data-q="What should I do next?">What should I do next?</button><button class="btn sm" data-a="coachAsk" data-q="I feel overwhelmed. Help me lighten today.">I feel overwhelmed</button></div></section>';
+
+  return top + weekStrip() + '<section class="hl">' + head + segs + prog + '</section>' + checkin + hero + listHtml + chips +
+    (bn ? '<div class="stack notes">' + bn + '</div>' : '') + '<div class="grid more">' + more + '</div>' +
+    '<button class="fab" data-a="newTask" data-date="' + date + '" aria-label="Add task">' + ic('plus', 26, 'currentColor', 2.4) + '</button>';
 }
 
 /* ---------- Tasks ---------- */
@@ -529,12 +579,12 @@ function viewTasks() {
     var dn = all.filter(function (t) { return t.status === 'done'; }).sort(function (a, b) { return (b.doneAt || 0) - (a.doneAt || 0); }).slice(0, 60);
     body = '<section class="card">' + (dn.length ? '<div>' + dn.map(function (t) { return taskRow(t, { date: true }); }).join('') + '</div>' : '<p class="muted">Finished tasks appear here.</p>') + '</section>';
   }
-  var quick = '<form class="card" data-f="quickAdd"><div class="field"><label for="quick">Type what you need to do</label>' +
-    '<textarea id="quick" rows="2" placeholder="Study Isaiah chapter 1 for 30 minutes, call my contact at 4pm, submit the application on October 20"></textarea></div>' +
-    '<div class="row"><div class="field grow"><label for="quickDate">Day for these tasks</label><select id="quickDate"><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="none">No date yet</option></select></div>' +
-    micBtn('quick', 'align-self:flex-end') + '<button class="btn primary" type="submit" style="align-self:flex-end">Add tasks</button></div>' +
-    '<span class="small muted">Separate tasks with commas or new lines. Durations, times and dates in your words are picked up. Use "Add task" for full control.</span></form>';
-  return '<div class="head"><h1>Tasks</h1><button class="btn primary" data-a="newTask">' + ic('plus', 18) + ' Add task</button></div>' + quick + tabHtml + body;
+  var quick = '<form class="card composer" data-f="quickAdd"><div class="field"><label for="quick" class="sr">Type what you need to do</label>' +
+    '<textarea id="quick" rows="1" placeholder="Type or speak what you need to do…"></textarea></div>' +
+    '<div class="row" style="flex-wrap:nowrap">' + micBtn('quick') + '<details class="opts grow"><summary>Options</summary><div class="stack" style="gap:10px;padding-top:10px"><div class="field"><label for="quickDate">Day for these tasks</label><select id="quickDate"><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="none">No date yet</option></select></div>' +
+    '<span class="small muted">Separate tasks with commas or new lines. Durations, times and dates in your words are picked up, for example "call the bank tomorrow at 3pm for 20 minutes".</span></div></details>' +
+    '<button class="btn primary" type="submit">Add</button></div></form>';
+  return '<div class="head"><h1>Tasks</h1><button class="btn" data-a="newTask">' + ic('plus', 18) + ' Full form</button></div>' + quick + tabHtml + body;
 }
 /* ---------- Goals ---------- */
 function goalCard(g) {
@@ -1204,6 +1254,7 @@ var A = {
   setReturn: function () { setReturn(U.pauseOpt.mins, U.pauseOpt.reason); toast('Reminder set'); renderOverlay(); render(); },
   statusContinue: function () { openOverlay('focus'); },
   finish: function () { finishActive(); },
+  toggleDoneList: function () { U.showDone = !U.showDone; render(); },
   moveToday: function (el) { moveTask(el.dataset.id, todayStr()); toast('Moved to today'); render(); },
   moveTomorrow: function (el) { moveTask(el.dataset.id, addDays(todayStr(), 1)); toast('Moved to tomorrow'); closeOverlay(); },
   delTask: function (el) { openOverlay('confirm', { text: 'Delete this task?', yes: 'delTaskYes', id: el.dataset.id }); },

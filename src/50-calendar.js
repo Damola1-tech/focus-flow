@@ -100,6 +100,7 @@ Object.assign(A, {
     else { U.calSel = addDays(calSel(), 7 * n); }
     render();
   },
+  wdPick: function (el) { A.calPick(el); U.view = 'calendar'; U.calMode = 'month'; applyTheme(); render(); window.scrollTo(0, 0); },
   calToday: function () { U.calOff = 0; U.calSel = todayStr(); render(); },
   calPick: function (el) { U.calSel = el.dataset.date; var t = new Date(), s = parseYmd(U.calSel); U.calOff = (s.getFullYear() - t.getFullYear()) * 12 + s.getMonth() - t.getMonth(); render(); },
   calGo: function (el) { U.view = 'calendar'; A.calPick(el); window.scrollTo(0, 0); },
