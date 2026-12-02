@@ -94,6 +94,14 @@ export function messageFor(core, date) {
   if (ci && ci.energy === 'low') { const g = pool.filter((i) => L[i].g); if (g.length) pool = g; }
   return L[pool[dayNo(date) % pool.length]];
 }
+// A short encouraging line for check-ins: one-liners from the same lists, a different one each hour.
+export function encourageFor(core, date, slot) {
+  const pref = ((core && core.settings) || {}).message || 'motivation';
+  if (pref === 'none') return '';
+  const L = (pref === 'bible' ? VERSES : MOTIV).filter((m) => m.t.length <= 120);
+  const m = L[(dayNo(date) + slot) % L.length];
+  return m ? msgText(m) : '';
+}
 const msgText = (m) => m.t + (m.r ? ` (${m.r}, KJV)` : '');
 
 export function dueNudges({ core, tasks, nowMs }) {
@@ -107,13 +115,14 @@ export function dueNudges({ core, tasks, nowMs }) {
   if (morning && inWin(morning)) {
     const td = list.filter((t) => t.date === date && (t.status === 'todo' || t.status === 'doing')).sort((a, b) => String(a.time || '99').localeCompare(String(b.time || '99')));
     const first = td.find((t) => t.time);
-    const dm = messageFor(core, date);
-    out.push({ key: `n:am:${date}`, title: 'Good morning', body: (td.length
+    out.push({ key: `n:am:${date}`, title: 'Good morning', body: td.length
       ? `${td.length} task${td.length > 1 ? 's' : ''} planned today${first ? `, the first at ${fmt12(first.time)}` : ''}. Open Focus Flow to check in on your energy.`
-      : 'Nothing is planned for today yet. Take a minute to add your most important task.') + (dm ? `\n\n${msgText(dm)}` : '') });
-  } else if (!morning && s.message !== 'none') {
-    const at = '08:00', dm = messageFor(core, date);
-    if (dm && inWin(at)) out.push({ key: `n:msg:${date}`, title: 'Today\'s message', body: msgText(dm) });
+      : 'Nothing is planned for today yet. Take a minute to add your most important task.' });
+  }
+  // The daily message is its own phone alert, a couple of minutes after the morning one.
+  if (s.message !== 'none') {
+    const mAt = toMin(morning || '08:00') + 2, dm = messageFor(core, date);
+    if (dm && min >= mAt && min < mAt + WINDOW) out.push({ key: `n:msg:${date}`, title: dm.r ? 'Verse for today' : 'Message for today', body: msgText(dm) });
   }
   if (evening && inWin(evening)) {
     const today = list.filter((t) => t.date === date && t.status !== 'cancelled'), done = today.filter((t) => t.status === 'done').length;
@@ -171,12 +180,12 @@ export function dueCheckins({ core, tasks, nowMs }) {
   if (min - slot * every >= 5) return [];
   const a = core && core.active, list = tasks || [];
   const cur = a && list.find((t) => t && t.id === a.taskId);
-  const key = `c:${date}:${slot}`;
+  const key = `c:${date}:${slot}`, e = encourageFor(core, date, slot), enc = e ? `\n\n${e}` : '';
   if (a && cur) {
     const sec = (a.accSec || 0) + (a.state === 'running' && a.lastTick ? Math.max(0, (nowMs - a.lastTick) / 1000) : 0), m = Math.max(1, Math.round(sec / 60));
     const so = m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
-    return [{ key, title: 'Check-in', body: `How is "${cur.title}" going? ${so} so far.` }];
+    return [{ key, title: 'Check-in', body: `How is "${cur.title}" going? ${so} so far.` + enc }];
   }
   const nxt = list.filter((t) => t && t.date === date && t.status === 'todo').sort((x, y) => String(x.time || '99').localeCompare(String(y.time || '99')))[0];
-  return nxt ? [{ key, title: 'Check-in', body: `Next on your list is "${nxt.title}". Ready to start?` }] : [];
+  return nxt ? [{ key, title: 'Check-in', body: `Next on your list is "${nxt.title}". Ready to start?` + enc }] : [];
 }

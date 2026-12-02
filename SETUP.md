@@ -142,3 +142,5 @@ Things to know:
 
 ## What arrives as a phone alert
 Start-time and 'get back to it' reminders, the morning message (with the day's Motivation or Bible verse), hourly/2-hourly/3-hourly check-ins, evening review, weekly and monthly reports, and plan news. Quiet hours (default 22:00 to 07:00) hold back everything except start-time reminders and pause returns. Each person must tap 'turn on phone alerts' on their own phone once.
+
+The daily Motivation or Bible message is its own phone alert two minutes after the morning summary. Check-ins (every 1, 2 or 3 hours) end with a short encouraging line from the same list.

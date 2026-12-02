@@ -32,9 +32,9 @@ ok('l16 bad time zone does not crash', Array.isArray(dueReminders({ core: core({
 const atD = (y, mo, d, h, m) => Date.UTC(y, mo - 1, d, h - 1, m);   // local Lagos time
 const T = (id, date, status = 'todo', time = '') => ({ id, title: id, date, time, status });
 let n = dueNudges({ core: core(), tasks: [T('a', '2026-11-24', 'todo', '09:30'), T('b', '2026-11-24')], nowMs: atD(2026, 11, 24, 8, 3) });
-ok('n1 morning message at 08:00 window with count and first time', n.length === 1 && n[0].key === 'n:am:2026-11-24' && /2 tasks/.test(n[0].body) && /9:30 AM/.test(n[0].body), n);
+ok('n1 morning message at 08:00 window with count and first time', n.filter((x) => x.key.startsWith('n:am')).length === 1 && n[0].key === 'n:am:2026-11-24' && /2 tasks/.test(n[0].body) && /9:30 AM/.test(n[0].body), n);
 ok('n2 not before the window', dueNudges({ core: core(), tasks: [], nowMs: atD(2026, 11, 24, 7, 59) }).length === 0);
-ok('n3 not after the 10 minute window', dueNudges({ core: core(), tasks: [], nowMs: atD(2026, 11, 24, 8, 11) }).length === 0);
+ok('n3 not after the 10 minute window', dueNudges({ core: core(), tasks: [], nowMs: atD(2026, 11, 24, 8, 13) }).length === 0);
 ok('n4 morning can be switched off', dueNudges({ core: core({ morningAt: '', message: 'none' }), tasks: [], nowMs: atD(2026, 11, 24, 8, 3) }).length === 0);
 ok('n5 empty day still nudges', /Nothing is planned/.test(dueNudges({ core: core(), tasks: [], nowMs: atD(2026, 11, 24, 8, 3) })[0].body));
 n = dueNudges({ core: core(), tasks: [T('a', '2026-11-24', 'done'), T('b', '2026-11-24', 'todo'), T('c', '2026-11-24', 'cancelled'), T('d', '2026-11-25')], nowMs: atD(2026, 11, 24, 20, 5) });
@@ -65,8 +65,12 @@ console.log('FAILS:', fails); process.exit(fails ? 1 : 0);
   ok('m5 low energy picks a gentle one', messageFor({ settings: { message: 'motivation' }, checkins: { '2026-11-27': { energy: 'low' } } }, '2026-11-27').g === 1);
   ok('m6 message already seen in the app wins', messageFor({ settings: { message: 'motivation' }, msgSeen: { motivation: { byDate: { '2026-11-27': 3 } } } }, '2026-11-27').t === MOTIV[3].t);
   const mn = dueNudges({ core: { settings: { message: 'bible' } }, tasks: [], nowMs: atD(2026, 11, 27, 8, 2) });
-  ok('m7 morning phone alert carries the verse', mn.length === 1 && /KJV/.test(mn[0].body), mn);
-  const sm = dueNudges({ core: { settings: { message: 'motivation', morningAt: '' } }, tasks: [], nowMs: atD(2026, 11, 27, 8, 2) });
+  ok('m7 morning alert is only the tasks summary at 08:02', mn.length === 1 && mn[0].key.startsWith('n:am') && !/KJV/.test(mn[0].body), mn);
+  const mv = dueNudges({ core: { settings: { message: 'bible' } }, tasks: [], nowMs: atD(2026, 11, 27, 8, 4) });
+  ok('m7b the verse is its own phone alert a couple of minutes later', mv.some((x) => x.key === 'n:msg:2026-11-27' && x.title === 'Verse for today' && /KJV/.test(x.body)), mv);
+  const mm = dueNudges({ core: { settings: { message: 'motivation' } }, tasks: [], nowMs: atD(2026, 11, 27, 8, 4) });
+  ok('m7c motivation alert titled Message for today', mm.some((x) => x.title === 'Message for today'), mm);
+  const sm = dueNudges({ core: { settings: { message: 'motivation', morningAt: '' } }, tasks: [], nowMs: atD(2026, 11, 27, 8, 3) });
   ok('m8 message still sent alone when the morning summary is off', sm.length === 1 && sm[0].key === 'n:msg:2026-11-27', sm);
   ok('m9 no message at all when set to none and morning off', dueNudges({ core: { settings: { message: 'none', morningAt: '' } }, tasks: [], nowMs: atD(2026, 11, 27, 8, 2) }).length === 0);
   const ck = (core, h, m, tasks) => dueCheckins({ core, tasks: tasks || [T('a', '2026-11-27', 'todo')], nowMs: atD(2026, 11, 27, h, m) });
@@ -79,5 +83,9 @@ console.log('FAILS:', fails); process.exit(fails ? 1 : 0);
   ok('c6 same key all through the slot', ck(cc, 10, 1)[0].key === ck(cc, 10, 4)[0].key);
   const act = { settings: { checkinEvery: 60 }, active: { taskId: 'a', state: 'running', accSec: 600, lastTick: atD(2026, 11, 27, 10, 0) } };
   ok('c7 check-in on the running task shows time so far', /"a|\\"/.test(ck(act, 10, 2)[0].body) && /12 min/.test(ck(act, 10, 2)[0].body), ck(act, 10, 2));
+  ok('c9 check-in carries an encouraging line', /\n\n.+/.test(ck(cc, 10, 2)[0].body), ck(cc, 10, 2));
+  ok('c10 check-in line changes each hour', ck(cc, 10, 2)[0].body !== ck(cc, 11, 2)[0].body);
+  ok('c11 no encouragement when messages are off', !/\n\n/.test(ck({ settings: { checkinEvery: 60, message: 'none' } }, 10, 2)[0].body));
+  ok('c12 bible check-ins use short verses only', ck({ settings: { checkinEvery: 60, message: 'bible' } }, 10, 2)[0].body.split('\n\n')[1].length < 160);
   ok('c8 nothing when nothing is left to do', ck(cc, 10, 2, []).length === 0);
 }

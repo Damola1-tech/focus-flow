@@ -42,8 +42,8 @@ function remindTick() {
     if (!d.sn[key] && nm - slot * s.checkinEvery < 5) {
       d.sn[key] = 1;
       var a = d.active, t = a && taskById(a.taskId), nxt = nextTask();
-      if (a && t) { save(); notify('Check-in: how is "' + t.title + '" going? ' + fmtDur(Math.max(1, activeElapsed(a) / 60)) + ' so far.'); }
-      else if (nxt) { save(); notify('Check-in: next on your list is "' + nxt.title + '". Ready to start?'); }
+      if (a && t) { save(); notify('Check-in: how is "' + t.title + '" going? ' + fmtDur(Math.max(1, activeElapsed(a) / 60)) + ' so far.' + encourageLine(slot)); }
+      else if (nxt) { save(); notify('Check-in: next on your list is "' + nxt.title + '". Ready to start?' + encourageLine(slot)); }
       else save();
     }
   }

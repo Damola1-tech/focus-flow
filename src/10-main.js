@@ -137,6 +137,13 @@ function dailyMessage() {
   rec.used.push(i); rec.byDate[date] = i; save();
   return L[i];
 }
+// Short encouraging line added to check-ins (same pick as the phone alert on the server).
+function encourageLine(slot) {
+  var pref = D().settings.message; if (pref === 'none') return '';
+  var L = (pref === 'bible' ? VERSES : MOTIV).filter(function (m) { return m.t.length <= 120; });
+  var m = L[(Math.floor(Date.parse(todayStr() + 'T00:00:00Z') / 86400000) + slot) % L.length];
+  return m ? '\n' + m.t + (m.r ? ' (' + m.r + ', KJV)' : '') : '';
+}
 // The day's message also lands in the notification list (once a day), so it shows up on the bell like any other message.
 function logDailyMessage() {
   var d = D(); if (!d || d.settings.message === 'none') return null;
