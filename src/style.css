@@ -268,3 +268,17 @@ h1{font-size:25px;letter-spacing:-.01em}
 .opts summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:14px;color:var(--accent-ink);cursor:pointer}
 .opts[open]{flex-basis:100%;order:5}
 .composer>.row{justify-content:space-between}
+
+.tico{display:flex;gap:8px;flex:none}
+.ib{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;box-shadow:var(--shadow-s)}
+.ib .dot{position:absolute;top:9px;right:10px;width:9px;height:9px;border-radius:50%;background:#E5484D;border:2px solid var(--surface)}
+.srch{display:flex;flex-direction:column;gap:4px}
+.srow{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;min-height:52px;padding:8px 12px;border:0;border-radius:14px;background:var(--bg);width:100%}
+.srow b{font-weight:600;overflow-wrap:anywhere}
+.srow small{color:var(--muted);font-size:13px}
+@media (max-width:860px){
+.tabbar{left:50%;right:auto;transform:translateX(-50%);width:min(340px,calc(100% - 40px));justify-content:space-between;padding:7px 10px;gap:0}
+.tabbar button{flex:0 0 auto;width:48px;min-height:48px;height:48px;border-radius:50%;padding:0;justify-content:center}
+.tabbar button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
+.top .gr{margin:0;font-size:13px}.top h1{font-size:21px;margin-top:0}

@@ -53,6 +53,7 @@ function remindTick() {
   var base = notify;
   notify = function (text) {
     U.alerts = (U.alerts || []).concat([{ text: text, at: Date.now() }]).slice(-5);
+    try { var dd = D(); if (dd) { dd.alertLog = (dd.alertLog || []).concat([{ text: text, at: Date.now() }]).slice(-30); save(); } } catch (e) { }
     try { document.title = '(' + U.alerts.length + ') Focus Flow'; } catch (e) { }
     base(text); chime();
     if (U.view === 'home' && !U.overlay && !U.flow) { try { render(); } catch (e) { } }

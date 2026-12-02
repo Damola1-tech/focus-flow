@@ -8,7 +8,7 @@ document.addEventListener('submit', function (e) {
   var f = e.target.closest('form[data-f]'); if (!f) return;
   e.preventDefault(); var fn = F[f.dataset.f]; if (fn) fn(f);
 });
-document.addEventListener('input', function (e) { if (e.target.dataset && e.target.dataset.a === 'prog') A.prog(e.target); });
+document.addEventListener('input', function (e) { if (e.target.dataset && e.target.dataset.a === 'prog') A.prog(e.target); if (e.target.id === 'sQ') { var r = $('#sRes'); if (r) r.innerHTML = searchResults(e.target.value); } });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && U.overlay && U.overlay.type !== 'focus') closeOverlay(); });
 setInterval(function () { tick(); try { if (S.activeId && D()) remindTick(); } catch (e) { } }, 1000);
 (async function boot() {

@@ -380,6 +380,8 @@ var ICONS = {
   settings: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4',
   plus: 'M12 5v14M5 12h14',
   play: 'M7 4.5v15l12-7.5z',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  bell: 'M6 9a6 6 0 0 1 12 0c0 6 2 7.5 2 7.5H4S6 15 6 9zM10 20a2 2 0 0 0 4 0',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   logo: 'M4 12h6l2-6 3 12 2-6h3',
   calendar: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
@@ -484,6 +486,40 @@ function checkinCard() {
   }
   return '<section class="card soft"><h2>Start your morning check-in</h2><span class="small">Tell Focus Flow how you feel so it can plan a realistic day.</span><div class="acts"><button class="btn primary" data-a="startCheckin">Start check-in</button></div></section>';
 }
+function unseenCount() {
+  var d = D(), seen = d.notifSeen || 0, n = (d.alertLog || []).filter(function (a) { return a.at > seen; }).length;
+  return n + myInvites().length;
+}
+function topIcons() {
+  var n = unseenCount();
+  return '<div class="tico"><button class="ib" data-a="openSearch" aria-label="Search tasks">' + ic('search', 20) + '</button>' +
+    '<button class="ib" data-a="openNotifs" aria-label="Notifications' + (n ? ', ' + n + ' new' : '') + '">' + ic('bell', 20) + (n ? '<i class="dot"></i>' : '') + '</button></div>';
+}
+OV.search = function () {
+  return sheet('Search', '<h2>Search</h2><div class="field"><label for="sQ" class="sr">Search your tasks</label><input id="sQ" type="text" placeholder="Search tasks and goals…" autocomplete="off"></div><div id="sRes" class="srch">' + searchResults('') + '</div><div class="acts"><button class="btn" data-a="back">Close</button></div>');
+};
+function searchResults(q) {
+  q = String(q || '').trim().toLowerCase();
+  var d = D(), all = tasks().filter(function (t) { return t.status !== 'cancelled'; });
+  var hit = q ? all.filter(function (t) { return String(t.title).toLowerCase().indexOf(q) >= 0; }) : all.filter(function (t) { return t.status === 'todo'; });
+  hit.sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : (a.date || '9') > (b.date || '9') ? 1 : byTime(a, b); });
+  var gh = q ? d.goals.filter(function (g) { return String(g.title).toLowerCase().indexOf(q) >= 0; }) : [];
+  var rows = hit.slice(0, 40).map(function (t) {
+    var when = t.date ? (t.date === todayStr() ? 'Today' : fmtDate(t.date, { weekday: 'short', day: 'numeric', month: 'short' })) : 'No date';
+    return '<button class="srow" data-a="editTask" data-id="' + t.id + '"><b>' + esc(t.title) + '</b><small>' + esc(when + (t.time ? ' · ' + fmtTime12(t.time) : '') + (t.status === 'done' ? ' · Done' : '')) + '</small></button>';
+  }).join('') + gh.map(function (g) { return '<button class="srow" data-a="nav" data-v="goals"><b>' + esc(g.title) + '</b><small>Goal</small></button>'; }).join('');
+  return rows || '<p class="muted">' + (q ? 'Nothing matches "' + esc(q) + '".' : 'No open tasks yet.') + '</p>';
+}
+OV.notifs = function () {
+  var d = D(), out = '', inv = myInvites(), od = tasks().filter(function (t) { return t.date && t.date < todayStr() && t.status === 'todo'; }).length;
+  inv.forEach(function (pl) { out += '<button class="srow" data-a="nav" data-v="shared"><b>Invitation: ' + esc(pl.title) + '</b><small>Open Shared to accept or decline</small></button>'; });
+  if (od) out += '<button class="srow" data-a="nav" data-v="tasks"><b>' + od + ' overdue task' + (od > 1 ? 's' : '') + '</b><small>Move them to today or finish them</small></button>';
+  if (typeof SB !== 'undefined' && SB.on && SB.pushState === 'off') out += '<button class="srow" data-a="nav" data-v="settings"><b>Phone alerts are off on this phone</b><small>Turn them on in Settings so reminders reach you when the app is closed</small></button>';
+  var log = (d.alertLog || []).slice().reverse().slice(0, 15);
+  return sheet('Notifications', '<h2>Notifications</h2>' + (out ? '<div class="srch">' + out + '</div>' : '') +
+    '<h3>Recent reminders</h3>' + (log.length ? '<div class="srch">' + log.map(function (a) { return '<div class="srow"><b>' + esc(a.text) + '</b><small>' + esc(fmtDate(ymd(new Date(a.at)), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + clockHM(a.at)) + '</small></div>'; }).join('') + '</div>' : '<p class="muted">Reminders shown while the app is open will be listed here.</p>') +
+    '<div class="acts"><button class="btn" data-a="back">Close</button></div>');
+};
 function miniRow(t) {
   var done = t.status === 'done', meta = [];
   if (t.time) meta.push(fmtTime12(t.time));
@@ -513,7 +549,7 @@ function viewHome() {
   var sh = shiftFor(date), trip = travelOn(date);
   var sub = fmtDate(date) + (trip ? ' · Travel mode' : sh ? ' · Shift ' + fmtTime12(fromMin(sh.a)).replace(':00', '') + ' to ' + fmtTime12(fromMin(Math.min(sh.b, 1439))).replace(':00', '') : (d.settings.hasShift ? ' · Day off' : ''));
   var who = CL.on ? '<button class="avbtn" data-a="nav" data-v="settings" aria-label="Settings">' + avatar(p) + '</button>' : '<button class="avbtn" data-a="picker" aria-label="Switch person">' + avatar(p) + '</button>';
-  var top = '<header class="top">' + who + '<div class="grow"><h1>' + greet + ', ' + esc(p.name) + '</h1><small>' + esc(sub) + '</small></div></header>';
+  var top = '<header class="top">' + who + '<div class="grow"><small class="gr">' + greet + '</small><h1>' + esc(p.name) + '</h1></div>' + topIcons() + '</header>';
 
   var head;
   if (!list.length) head = '<h2 class="big2">Nothing planned <em>yet</em></h2><p class="muted">Add your first task for today. Small is fine.</p>';
@@ -552,7 +588,7 @@ function viewHome() {
   if (h >= 18 && !d.evening[date]) more += '<section class="card"><b>Evening review</b><span class="small muted">See how the day went and plan tomorrow.</span><div class="acts"><button class="btn" data-a="evening">Start review</button></div></section>';
   if (AI.available && d.settings.ai) more += '<section class="card"><span class="eyebrow">Coach</span><b>Stuck, tired or unsure what to do next?</b><div class="acts"><button class="btn sm" data-a="coachAsk" data-q="What should I do next?">What should I do next?</button><button class="btn sm" data-a="coachAsk" data-q="I feel overwhelmed. Help me lighten today.">I feel overwhelmed</button></div></section>';
 
-  return top + weekStrip() + '<section class="hl">' + head + segs + prog + '</section>' + checkin + hero + listHtml + chips +
+  return top + weekStrip() + '<section class="hl"><span class="small muted">' + esc(sub) + '</span>' + head + segs + prog + '</section>' + checkin + hero + listHtml + chips +
     (bn ? '<div class="stack notes">' + bn + '</div>' : '') + '<div class="grid more">' + more + '</div>' +
     '<button class="fab" data-a="newTask" data-date="' + date + '" aria-label="Add task">' + ic('plus', 26, 'currentColor', 2.4) + '</button>';
 }
@@ -582,9 +618,9 @@ function viewTasks() {
   var quick = '<form class="card composer" data-f="quickAdd"><div class="field"><label for="quick" class="sr">Type what you need to do</label>' +
     '<textarea id="quick" rows="1" placeholder="Type or speak what you need to do…"></textarea></div>' +
     '<div class="row" style="flex-wrap:nowrap">' + micBtn('quick') + '<details class="opts grow"><summary>Options</summary><div class="stack" style="gap:10px;padding-top:10px"><div class="field"><label for="quickDate">Day for these tasks</label><select id="quickDate"><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="none">No date yet</option></select></div>' +
-    '<span class="small muted">Separate tasks with commas or new lines. Durations, times and dates in your words are picked up, for example "call the bank tomorrow at 3pm for 20 minutes".</span></div></details>' +
+    '<span class="small muted">Separate tasks with commas or new lines. Durations, times and dates in your words are picked up, for example "call the bank tomorrow at 3pm for 20 minutes".</span><button type="button" class="btn sm" data-a="newTask">Open the full task form</button></div></details>' +
     '<button class="btn primary" type="submit">Add</button></div></form>';
-  return '<div class="head"><h1>Tasks</h1><button class="btn" data-a="newTask">' + ic('plus', 18) + ' Full form</button></div>' + quick + tabHtml + body;
+  return '<div class="head" style="flex-wrap:nowrap"><h1>Tasks</h1>' + topIcons() + '</div>' + quick + tabHtml + body;
 }
 /* ---------- Goals ---------- */
 function goalCard(g) {
@@ -1254,6 +1290,8 @@ var A = {
   setReturn: function () { setReturn(U.pauseOpt.mins, U.pauseOpt.reason); toast('Reminder set'); renderOverlay(); render(); },
   statusContinue: function () { openOverlay('focus'); },
   finish: function () { finishActive(); },
+  openSearch: function () { openOverlay('search'); setTimeout(function () { var i = $('#sQ'); if (i) i.focus(); }, 50); },
+  openNotifs: function () { var d = D(); d.notifSeen = Date.now(); save(); openOverlay('notifs'); render(); },
   toggleDoneList: function () { U.showDone = !U.showDone; render(); },
   moveToday: function (el) { moveTask(el.dataset.id, todayStr()); toast('Moved to today'); render(); },
   moveTomorrow: function (el) { moveTask(el.dataset.id, addDays(todayStr(), 1)); toast('Moved to tomorrow'); closeOverlay(); },
