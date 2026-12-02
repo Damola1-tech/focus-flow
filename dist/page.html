@@ -286,6 +286,14 @@ h1{font-size:25px;letter-spacing:-.01em}
 }
 .top .gr{margin:0;font-size:13px}.top h1{font-size:21px;margin-top:0}
 
+.opts-card summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;color:var(--accent-ink)}
+.jump{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
+.savebtn{position:sticky;bottom:calc(92px + env(safe-area-inset-bottom,0px));box-shadow:0 8px 20px -8px var(--accent);z-index:4}
+@media (min-width:861px){.savebtn{bottom:16px}}
+#sec-profile,#sec-work,#sec-rem,#sec-ai,#sec-acct{scroll-margin-top:64px}
+.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px;line-height:1.45}
+.jump{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}.jump .qc{flex:none}
+
 </style>
 <div id="app"></div>
 <div id="overlay"></div>
@@ -762,12 +770,28 @@ function activeCard() {
     (paused ? '<button class="btn hghost" data-a="resume">Resume</button>' : '<button class="btn hghost" data-a="askPause">Pause</button>') +
     '<button class="btn hbtn" data-a="finish">' + ic('check', 16, 'currentColor', 3) + ' Complete</button></div></section>';
 }
+function isStandalone() { try { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch (e) { return false; } }
+function installHidden() { try { return localStorage.getItem('ff.installHide') === '1'; } catch (e) { return false; } }
+function platformKind() { var u = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(u) ? 'ios' : /Android/.test(u) ? 'android' : 'desktop'; }
+function installBanner() {
+  if (isStandalone() || installHidden() || platformKind() === 'desktop' || location.protocol.indexOf('http') !== 0) return '';
+  return '<div class="card soft" role="status"><b>Put Focus Flow on your home screen</b><span class="small">It opens full screen like a normal app, and on iPhone it is needed for phone alerts.</span><div class="acts"><button class="btn primary sm" data-a="openInstall">Show me how</button><button class="btn sm ghost" data-a="installHide">Not now</button></div></div>';
+}
+OV.install = function () {
+  var k = platformKind(), steps;
+  if (k === 'ios') steps = ['Open this page in <b>Safari</b> (not inside another app).', 'Tap the <b>Share</b> button (the square with an arrow) at the bottom.', 'Scroll and tap <b>Add to Home Screen</b>, then <b>Add</b>.', 'Open Focus Flow from the new icon on your home screen.', 'Go to Settings and turn on <b>phone alerts</b>. This needs iOS 16.4 or newer.'];
+  else if (k === 'android') steps = ['Open this page in <b>Chrome</b>.', 'Tap the <b>three dots</b> at the top right.', 'Tap <b>Install app</b> (or <b>Add to Home screen</b>), then <b>Install</b>.', 'Open Focus Flow from the new icon.', 'Go to Settings and turn on <b>phone alerts</b>.'];
+  else steps = ['In Chrome or Edge, look for the <b>install icon</b> at the right end of the address bar, or open the browser menu and choose <b>Install Focus Flow</b>.', 'Open it from your desktop or start menu.'];
+  return sheet('Install Focus Flow', '<h2>Install Focus Flow</h2><ol class="steps">' + steps.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
+    (U.installPrompt ? '<button class="btn primary block" data-a="installApp">Install now</button>' : '') + '<div class="acts"><button class="btn" data-a="back">Close</button></div>');
+};
+function offlineBanner() { return navigator.onLine === false ? '<div class="card warn" role="status"><b>You are offline</b><span class="small">You can keep working. Your changes are saved on this phone and will sync when you are back online. Phone alerts from the server pause until then.</span></div>' : ''; }
 function banners() {
-  var out = '', d = D(), date = todayStr();
+  var out = offlineBanner(), d = D(), date = todayStr();
   if (!storageOk) out += '<div class="card warn" role="alert"><b>This browser is not saving your data.</b><span>You may be in a private window. Tasks will be lost when you close the page.</span></div>';
   if (inPlanWindow() && !tomorrowPlanned()) out += '<div class="card soft"><b>Time to plan tomorrow</b><span class="small">Type or speak what you need to do. It takes a minute.</span><div class="acts"><button class="btn primary" data-a="evening">Plan tomorrow</button></div></div>';
   var todays = tasks().filter(function (t) { return t.date === date && t.status === 'todo'; });
-  return out + (typeof sbPushBanner === 'function' ? sbPushBanner() : '') + cloudBanners() + travelBanners() + alertBanner() + sharedBanners();
+  return out + installBanner() + (typeof sbPushBanner === 'function' ? sbPushBanner() : '') + cloudBanners() + travelBanners() + alertBanner() + sharedBanners();
 }
 function checkinCard() {
   if (todayCheckin()) {
@@ -934,7 +958,8 @@ function viewGoals() {
     var L = gs.filter(function (g) { return g.level === lv; });
     return L.length ? '<section class="card"><h2>' + LEVEL_NAME[lv] + ' goals</h2><div>' + L.map(goalCard).join('') + '</div></section>' : '';
   }).join('');
-  return '<div class="head"><h1>Goals</h1></div>' + form + (groups || '<p class="muted">No goals yet. Start with one big goal for the year.</p>');
+  var formBlock = gs.length ? '<details class="card opts-card"><summary>' + ic('plus', 16) + ' Add a goal</summary>' + form.replace('<form class="card" data-f="addGoal"><h2>Add a goal</h2>', '<form data-f="addGoal" class="stack" style="margin-top:12px">') + '</details>' : form;
+  return '<div class="head"><h1>Goals</h1></div>' + (groups || '<section class="card soft"><b>Start with one big goal</b><span class="small">For example: finish a course this year. Then break it into smaller goals and link your daily tasks to it.</span></section>') + formBlock;
 }
 
 /* ---------- Insights ---------- */
@@ -1032,19 +1057,20 @@ function tripCard(t) {
 function viewSettings() {
   var p = P(), d = D(), s = d.settings, ns = notifyState();
   var two = s.rotaWeeks === 2;
-  var f = '<form class="card" data-f="settings"><h2>Your profile</h2>' +
+  var f = '<div class="qchips jump"><button class="qc" data-a="jump" data-to="sec-profile">Profile</button><button class="qc" data-a="jump" data-to="sec-work">Work</button><button class="qc" data-a="jump" data-to="sec-rem">Reminders</button>' + (AI.available ? '<button class="qc" data-a="jump" data-to="sec-ai">AI helper</button>' : '') + '<button class="qc" data-a="jump" data-to="sec-acct">Account</button></div>' +
+    '<form class="card" data-f="settings"><h2 id="sec-profile">Your profile</h2>' +
     '<div class="field"><label for="sName">Name</label><input id="sName" type="text" required value="' + esc(p.name) + '"></div>' +
     '<div class="field"><label for="sEmail2">Email (for reminders later)</label><input id="sEmail2" type="email" value="' + esc(p.email || '') + '"></div>' +
     '<div class="field"><span class="lbl">Colour</span><div class="swrow" data-single>' + THEMES.map(function (t) { return '<span class="swcol">' + swatchHtml(p.color)(t) + t.n + '</span>'; }).join('') + '</div><span class="small muted">Changes show straight away. Press Save settings to keep them.</span></div>' +
     '<div class="field"><span class="lbl">Appearance</span><div class="seg" data-single>' + [['system', 'Match device'], ['light', 'Light'], ['dark', 'Dark']].map(function (m) { return segBtn(m[1], s.theme === m[0], 'theme', m[0]); }).join('') + '</div></div>' +
     '<div class="field"><span class="lbl">Daily message</span><div class="seg" data-single>' + [['motivation', 'Motivation'], ['bible', 'Bible verse'], ['none', 'None']].map(function (m) { return segBtn(m[1], s.message === m[0], 'msg', m[0]); }).join('') + '</div></div>' +
-    '<h2 style="margin-top:8px">Work schedule</h2><span class="small muted">Tick the days you work and set the hours. Focus Flow never plans tasks inside a shift. Overnight shifts work too: set the end earlier than the start.</span>' +
+    '<h2 id="sec-work" style="margin-top:8px">Work schedule</h2><span class="small muted">Tick the days you work and set the hours. Focus Flow never plans tasks inside a shift. Overnight shifts work too: set the end earlier than the start.</span>' +
     '<div class="field"><span class="lbl">Pattern</span><div class="seg" data-single><button type="button" data-a="rotaPick" data-g="rota" data-val="1" aria-pressed="' + !two + '">Same every week</button><button type="button" data-a="rotaPick" data-g="rota" data-val="2" aria-pressed="' + two + '">Two-week rota</button></div></div>' +
     '<div class="stack" style="gap:6px"><b>' + (two ? 'Week A' : 'Every week') + '</b>' + shiftRows('A', s) + '</div>' +
     '<div id="rotaB" class="stack" style="gap:6px"' + (two ? '' : ' hidden') + '><b>Week B</b>' + shiftRows('B', s) +
     '<div class="field"><span class="lbl">This week is</span><div class="seg" data-single>' + segBtn('Week A', rotaWeekIndex(s) === 0, 'thisweek', 'A') + segBtn('Week B', rotaWeekIndex(s) === 1, 'thisweek', 'B') + '</div></div></div>' +
     '<span class="small muted">For a single odd day, open it in the Calendar and use Change shift.</span>' +
-    '<h2 style="margin-top:8px">Reminders</h2>' +
+    '<h2 id="sec-rem" style="margin-top:8px">Reminders</h2>' +
     '<div class="row"><div class="field grow"><label for="sFrom">Evening planning reminder from</label><input id="sFrom" type="time" value="' + s.planFrom + '"></div><div class="field grow"><label for="sTo">until</label><input id="sTo" type="time" value="' + s.planTo + '"></div></div>' +
     '<label class="check"><input id="sApp" type="checkbox"' + (s.appNotify ? ' checked' : '') + '> App notifications (while Focus Flow is open)</label>' +
     '<label class="check"><input id="sSound" type="checkbox"' + (s.sound !== false ? ' checked' : '') + '> Play a sound with reminders</label>' +
@@ -1060,8 +1086,8 @@ function viewSettings() {
     '<label class="check"><input id="sEmail" type="checkbox"' + (s.emailNotify ? ' checked' : '') + '> Email reminders</label>' +
     (typeof SB !== 'undefined' && SB.on ? '<span class="small muted">Reminders are also sent by the server, so they reach you when Focus Flow is closed: phone alerts (turn them on under Your account below) and email to ' + esc((SB.session && SB.session.user && SB.session.user.email) || 'your sign-in email') + '.</span>' : '<span class="small muted">Email reminders are saved as a preference only. Nothing is emailed in this copy. App reminders only fire while this page is open.</span>') +
     '<div class="row"><span class="small">Browser notifications: <b>' + (ns === 'granted' ? 'allowed' : ns === 'denied' ? 'blocked in this browser' : ns === 'unsupported' ? 'not supported here' : 'not allowed yet') + '</b></span>' + (ns === 'default' ? '<button type="button" class="btn sm" data-a="askNotifyNow">Allow notifications</button>' : '') + '</div>' +
-    (AI.available ? '<h2 style="margin-top:8px">AI helper</h2><label class="check"><input id="sAi" type="checkbox"' + (s.ai ? ' checked' : '') + '> Use the AI helper (Coach and "Ask AI to change")</label><span class="small muted">When you ask it something, your tasks for the day, goals and mood check-in are sent to Claude to answer, using your own Claude account. Nothing is sent unless you press a button to ask.</span>' : '') +
-    '<button class="btn primary" type="submit">Save settings</button></form>';
+    (AI.available ? '<h2 id="sec-ai" style="margin-top:8px">AI helper</h2><label class="check"><input id="sAi" type="checkbox"' + (s.ai ? ' checked' : '') + '> Use the AI helper (Coach and "Ask AI to change")</label><span class="small muted">When you ask it something, your tasks for the day, goals and mood check-in are sent to Claude to answer, using your own Claude account. Nothing is sent unless you press a button to ask.</span>' : '') +
+    '<button class="btn primary savebtn" type="submit">Save settings</button></form>';
   var trips = (d.travel || []).slice().sort(function (a, b) { return a.from < b.from ? -1 : 1; });
   var travel = '<form class="card" data-f="travel"><h2>Travel mode</h2><span class="small muted">When you are away, Focus Flow stops planning your shift, plans a shorter day and keeps the load light. It shows on your Calendar.</span>' +
     (trips.length ? '<div>' + trips.map(tripCard).join('') + '</div>' : '') +
@@ -1071,7 +1097,7 @@ function viewSettings() {
     '<label class="check"><input id="trKeep" type="checkbox"> I still work my shifts while away</label>' +
     '<button class="btn" type="submit">Add trip</button></form>';
   var install = '<section class="card"><h2>Use it like an app</h2><p class="small muted">On a phone, open this page in your browser, then use the browser menu: Share then Add to Home Screen on iPhone, or the three dots then Install app on Android. It then opens full screen from your home screen.</p>' +
-    (U.installPrompt ? '<div class="acts"><button class="btn primary" data-a="installApp">Install Focus Flow</button></div>' : '') + '</section>';
+    '<div class="acts">' + (U.installPrompt ? '<button class="btn primary" data-a="installApp">Install Focus Flow</button>' : '') + '<button class="btn" data-a="openInstall">Show me how</button></div></section>';
   var account;
   if (typeof SB !== 'undefined' && SB.on) { account = sbAccountCard(); if (!SB.pushAsked) { SB.pushAsked = true; sbPushRefresh(); } }
   else if (CL.on) {
@@ -1087,7 +1113,7 @@ function viewSettings() {
       '<div class="field"><label for="importBox">Restore from a backup</label><textarea id="importBox" placeholder="Paste backup text here"></textarea></div><div class="acts"><button class="btn" data-a="importBackup">Restore</button></div>' +
       '<h3>People on this device</h3><div class="acts"><button class="btn" data-a="picker">Switch person</button><button class="btn danger" data-a="askDelProfile">Remove ' + esc(p.name) + '</button></div></section>';
   }
-  return '<div class="head"><h1>Settings</h1></div>' + f + travel + install + account;
+  return '<div class="head"><h1>Settings</h1></div>' + f + travel + install + '<div id="sec-acct">' + account + '</div>';
 }
 
 /* ---------- overlays: forms, plan review, timer ---------- */
@@ -1539,7 +1565,7 @@ var A = {
   delTrip: function (el) { D().travel = D().travel.filter(function (t) { return t.id !== el.dataset.id; }); save(); render(); },
   testSound: function () { chime(true); toast('Reminder sound test'); },
   askNotifyNow: function () { try { Notification.requestPermission().then(function () { render(); }); } catch (e) { toast('Notifications are not available here'); } },
-  installApp: function () { var e = U.installPrompt; if (!e) return; U.installPrompt = null; try { e.prompt(); } catch (x) { } render(); },
+  installApp: function () { var e = U.installPrompt; if (!e) return; U.installPrompt = null; try { e.prompt(); } catch (x) { } if (U.overlay) closeOverlay(); else render(); },
   pickProfile: function (el) { S.activeId = el.dataset.id; U.picker = false; U.view = 'home'; U.plan = null; save(); applyTheme(); maybeCheckin(); render(); },
   addPerson: function () { U.wiz = newWiz(); U.picker = true; applyTheme(); render(); },
   cancelWiz: function () { U.wiz = null; applyTheme(); render(); },
@@ -1585,6 +1611,9 @@ var A = {
   finish: function () { finishActive(); },
   openSearch: function () { openOverlay('search'); setTimeout(function () { var i = $('#sQ'); if (i) i.focus(); }, 50); },
   openNotifs: function () { var d = D(); d.notifSeen = Date.now(); save(); openOverlay('notifs'); render(); },
+  jump: function (el) { var t = document.getElementById(el.dataset.to); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
+  openInstall: function () { openOverlay('install'); },
+  installHide: function () { try { localStorage.setItem('ff.installHide', '1'); } catch (e) { } render(); },
   toggleDoneList: function () { U.showDone = !U.showDone; render(); },
   moveToday: function (el) { moveTask(el.dataset.id, todayStr()); toast('Moved to today'); render(); },
   moveTomorrow: function (el) { moveTask(el.dataset.id, addDays(todayStr(), 1)); toast('Moved to tomorrow'); closeOverlay(); },
@@ -2814,6 +2843,9 @@ function remindTick() {
   };
 })();
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); U.installPrompt = e; if (U.view === 'settings') render(); });
+
+window.addEventListener('online', function () { try { render(); } catch (e) { } });
+window.addEventListener('offline', function () { try { render(); } catch (e) { } });
 /* ---------- events and start ---------- */
 document.addEventListener('click', function (e) {
   if (e.target.classList && e.target.classList.contains('ov')) { closeOverlay(); return; }

@@ -282,3 +282,11 @@ h1{font-size:25px;letter-spacing:-.01em}
 .tabbar button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 }
 .top .gr{margin:0;font-size:13px}.top h1{font-size:21px;margin-top:0}
+
+.opts-card summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;color:var(--accent-ink)}
+.jump{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
+.savebtn{position:sticky;bottom:calc(92px + env(safe-area-inset-bottom,0px));box-shadow:0 8px 20px -8px var(--accent);z-index:4}
+@media (min-width:861px){.savebtn{bottom:16px}}
+#sec-profile,#sec-work,#sec-rem,#sec-ai,#sec-acct{scroll-margin-top:64px}
+.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px;line-height:1.45}
+.jump{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}.jump .qc{flex:none}

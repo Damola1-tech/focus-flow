@@ -60,3 +60,6 @@ function remindTick() {
   };
 })();
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); U.installPrompt = e; if (U.view === 'settings') render(); });
+
+window.addEventListener('online', function () { try { render(); } catch (e) { } });
+window.addEventListener('offline', function () { try { render(); } catch (e) { } });
