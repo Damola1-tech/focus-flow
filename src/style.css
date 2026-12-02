@@ -290,3 +290,5 @@ h1{font-size:25px;letter-spacing:-.01em}
 #sec-profile,#sec-work,#sec-rem,#sec-ai,#sec-acct{scroll-margin-top:64px}
 .steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px;line-height:1.45}
 .jump{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}.jump .qc{flex:none}
+.srow.quote{background:var(--accent-soft)}.srow.quote b{font-weight:600;font-style:italic}
+.msgcard p{margin:0}

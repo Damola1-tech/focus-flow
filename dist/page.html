@@ -293,6 +293,8 @@ h1{font-size:25px;letter-spacing:-.01em}
 #sec-profile,#sec-work,#sec-rem,#sec-ai,#sec-acct{scroll-margin-top:64px}
 .steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px;line-height:1.45}
 .jump{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}.jump .qc{flex:none}
+.srow.quote{background:var(--accent-soft)}.srow.quote b{font-weight:600;font-style:italic}
+.msgcard p{margin:0}
 
 </style>
 <div id="app"></div>
@@ -437,6 +439,16 @@ function dailyMessage() {
   var i = pool[Math.floor(Date.parse(date + 'T00:00:00Z') / 86400000) % pool.length];
   rec.used.push(i); rec.byDate[date] = i; save();
   return L[i];
+}
+// The day's message also lands in the notification list (once a day), so it shows up on the bell like any other message.
+function logDailyMessage() {
+  var d = D(); if (!d || d.settings.message === 'none') return null;
+  var date = todayStr(), m = dailyMessage(); if (!m) return null;
+  d.alertLog = d.alertLog || [];
+  if (!d.alertLog.some(function (a) { return a.kind === 'msg' && a.date === date; })) {
+    d.alertLog.push({ kind: 'msg', date: date, text: m.t, ref: m.r || '', at: Date.now() }); d.alertLog = d.alertLog.slice(-30); save();
+  }
+  return m;
 }
 /* ---------- tasks ---------- */
 var tasks = function () { return D().tasks; };
@@ -834,7 +846,7 @@ OV.notifs = function () {
   if (typeof SB !== 'undefined' && SB.on && SB.pushState === 'off') out += '<button class="srow" data-a="nav" data-v="settings"><b>Phone alerts are off on this phone</b><small>Turn them on in Settings so reminders reach you when the app is closed</small></button>';
   var log = (d.alertLog || []).slice().reverse().slice(0, 15);
   return sheet('Notifications', '<h2>Notifications</h2>' + (out ? '<div class="srch">' + out + '</div>' : '') +
-    '<h3>Recent reminders</h3>' + (log.length ? '<div class="srch">' + log.map(function (a) { return '<div class="srow"><b>' + esc(a.text) + '</b><small>' + esc(fmtDate(ymd(new Date(a.at)), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + clockHM(a.at)) + '</small></div>'; }).join('') + '</div>' : '<p class="muted">Reminders shown while the app is open will be listed here.</p>') +
+    '<h3>Recent</h3>' + (log.length ? '<div class="srch">' + log.map(function (a) { return '<div class="srow' + (a.kind === 'msg' ? ' quote' : '') + '"><b>' + (a.kind === 'msg' ? '\u201C' + esc(a.text) + '\u201D' : esc(a.text)) + '</b><small>' + (a.ref ? esc(a.ref) + ' (KJV) · ' : (a.kind === 'msg' ? 'Daily message · ' : '')) + '</small><small>' + esc(fmtDate(ymd(new Date(a.at)), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + clockHM(a.at)) + '</small></div>'; }).join('') + '</div>' : '<p class="muted">Your daily message and the reminders shown while the app is open will be listed here.</p>') +
     '<div class="acts"><button class="btn" data-a="back">Close</button></div>');
 };
 function miniRow(t) {
@@ -860,7 +872,7 @@ function viewHome() {
   var greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   var list = tasks().filter(function (t) { return t.date === date && t.status !== 'cancelled'; }).sort(byTime);
   var todo = list.filter(function (t) { return t.status !== 'done'; }), done = list.filter(function (t) { return t.status === 'done'; });
-  var dp = dayProgress(date), msg = dailyMessage();
+  var dp = dayProgress(date), msg = logDailyMessage();
   var wk = weekStart(date), rw = rewardFor(wk);
   var od = tasks().filter(function (t) { return t.date && t.date < date && t.status === 'todo'; }).length;
   var sh = shiftFor(date), trip = travelOn(date);
@@ -899,13 +911,13 @@ function viewHome() {
   var bn = banners();
   var more = '';
   if (todayCheckin()) more += checkinCard();
-  if (msg) more += '<section class="card soft"><span class="eyebrow" style="color:var(--accent-ink)">Today\'s message</span><p style="font-size:16px">' + esc(msg.t) + '</p>' + (msg.r ? '<p class="small" style="font-weight:700">' + esc(msg.r) + ' (KJV)</p>' : '') + '</section>';
+  var msgCard = (msg && d.msgHide !== date) ? '<section class="card soft msgcard" aria-label="Message for today"><div class="row between"><span class="eyebrow" style="color:var(--accent-ink)">' + (d.settings.message === 'bible' ? 'Verse for today' : 'Message for today') + '</span><button class="btn sm ghost" data-a="hideMsg">Dismiss</button></div><p style="font-size:17px;line-height:1.4">' + esc(msg.t) + '</p>' + (msg.r ? '<p class="small" style="font-weight:700">' + esc(msg.r) + ' (KJV)</p>' : '') + '</section>' : '';
   more += '<section class="card"><div class="row between"><span class="eyebrow">Weekly reward</span>' + (rw.r ? '<span class="pill ' + (rw.state === 'unlocked' || rw.state === 'on-track' ? 'ok' : '') + '">' + (rw.state === 'unlocked' ? 'Unlocked' : rw.state === 'on-track' ? 'Within reach' : 'Locked') + '</span>' : '') + '</div>' +
     (rw.r ? '<b>' + esc(rw.r.text) + '</b><div class="bar" style="position:relative"><i style="width:' + (rw.sc.pct || 0) + '%"></i><span class="mark" style="left:' + rw.th + '%"></span></div><span class="small muted">' + (rw.sc.pct === null ? 'No tasks counted yet' : rw.sc.pct + '% so far, ' + rw.th + '% needed') + '</span>' : '<p class="muted small">Set a treat for this week and earn it by following through.</p><div class="acts"><button class="btn sm" data-a="nav" data-v="insights">Set a reward</button></div>') + '</section>';
   if (h >= 18 && !d.evening[date]) more += '<section class="card"><b>Evening review</b><span class="small muted">See how the day went and plan tomorrow.</span><div class="acts"><button class="btn" data-a="evening">Start review</button></div></section>';
   if (AI.available && d.settings.ai) more += '<section class="card"><span class="eyebrow">Coach</span><b>Stuck, tired or unsure what to do next?</b><div class="acts"><button class="btn sm" data-a="coachAsk" data-q="What should I do next?">What should I do next?</button><button class="btn sm" data-a="coachAsk" data-q="I feel overwhelmed. Help me lighten today.">I feel overwhelmed</button></div></section>';
 
-  return top + weekStrip() + '<section class="hl"><span class="small muted">' + esc(sub) + '</span>' + head + segs + prog + '</section>' + checkin + hero + listHtml + chips +
+  return top + weekStrip() + '<section class="hl"><span class="small muted">' + esc(sub) + '</span>' + head + segs + prog + '</section>' + msgCard + checkin + hero + listHtml + chips +
     (bn ? '<div class="stack notes">' + bn + '</div>' : '') + '<div class="grid more">' + more + '</div>' +
     '<button class="fab" data-a="newTask" data-date="' + date + '" aria-label="Add task">' + ic('plus', 26, 'currentColor', 2.4) + '</button>';
 }
@@ -1614,6 +1626,7 @@ var A = {
   jump: function (el) { var t = document.getElementById(el.dataset.to); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
   openInstall: function () { openOverlay('install'); },
   installHide: function () { try { localStorage.setItem('ff.installHide', '1'); } catch (e) { } render(); },
+  hideMsg: function () { D().msgHide = todayStr(); save(); render(); },
   toggleDoneList: function () { U.showDone = !U.showDone; render(); },
   moveToday: function (el) { moveTask(el.dataset.id, todayStr()); toast('Moved to today'); render(); },
   moveTomorrow: function (el) { moveTask(el.dataset.id, addDays(todayStr(), 1)); toast('Moved to tomorrow'); closeOverlay(); },
